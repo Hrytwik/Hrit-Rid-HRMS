@@ -109,6 +109,9 @@ model Employee {
   workingDaysPerWeek   Int      @default(5)
   breakTimeHours       Float?
 
+  twoFactorSecret      String?
+  twoFactorEnabled     Boolean  @default(false)
+
   about                String?
   whatILoveAboutJob    String?
   interestsAndHobbies  String?
@@ -296,11 +299,33 @@ breakdown (that stays admin-only, same rule as salary editing).
   password).
 - Rate limiting on the login route.
 
+### Two-factor authentication (TOTP)
+
+Optional, per-employee, self-service — no third-party SMS/email service
+involved, just the standard TOTP algorithm (Google Authenticator, Authy,
+etc. all work as the authenticator app):
+
+- `POST /api/auth/2fa/setup` (requireAuth) — generates a secret, saves it
+  unconfirmed (`twoFactorEnabled` stays `false`), returns a QR code (data URI)
+  and the raw secret for manual entry.
+- `POST /api/auth/2fa/enable` (requireAuth) — body `{ code }`; verifies the
+  6-digit TOTP code against the saved secret, then flips `twoFactorEnabled`
+  to `true`.
+- `POST /api/auth/2fa/disable` (requireAuth) — body `{ code }`; verifying the
+  current code (not just being logged in) is required to turn it back off.
+- Login flow changes when `twoFactorEnabled` is `true`: `POST /api/auth/login`
+  no longer issues the session cookie after a correct password — it issues a
+  short-lived (5min) `twofa_pending` httpOnly cookie and returns
+  `{ requires2FA: true }`. The client then calls `POST /api/auth/2fa/verify`
+  with the code; only that call issues the real session cookie.
+- `twoFactorSecret` is never sent to the client — every employee-returning
+  route explicitly omits/strips it alongside `passwordHash`.
+
 ## API surface
 
 | Area | Routes |
 |------|--------|
-| Auth | `POST /api/auth/login`, `POST /api/auth/logout` |
+| Auth | `POST /api/auth/login`, `POST /api/auth/2fa/verify`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/2fa/setup`, `POST /api/auth/2fa/enable`, `POST /api/auth/2fa/disable` |
 | Employees | `GET/POST/PATCH /api/employees` (admin creates/edits any; `PATCH /api/employees/me` lets an employee edit only `address`, `phone`, `profilePictureUrl`) |
 | Attendance | `POST /api/attendance/check-in`, `POST /api/attendance/check-out`, `GET /api/attendance` (own, or all for admin) |
 | Leave | `GET/POST /api/leave/requests`, `PATCH /api/leave/requests/:id` (approve/reject, admin), `GET/POST /api/leave/allocations` (admin) |

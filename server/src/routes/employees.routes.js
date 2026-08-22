@@ -54,7 +54,7 @@ employeesRouter.get(
 
     const employee = await prisma.employee.findUnique({
       where: { id: req.params.id },
-      omit: { passwordHash: true },
+      omit: { passwordHash: true, twoFactorSecret: true },
     })
     if (!employee) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Employee not found.' } })
     res.json(employee)
@@ -92,20 +92,24 @@ employeesRouter.post(
     })
 
     // Shown once — admin relays this to the employee, per ARCHITECTURE.md.
-    res.status(201).json({ employee: { ...employee, passwordHash: undefined }, loginId, tempPassword })
+    res.status(201).json({ employee: { ...employee, passwordHash: undefined, twoFactorSecret: undefined }, loginId, tempPassword })
   })
 )
 
 const selfEditSchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
-  profilePictureUrl: z.string().url().optional(),
+  // An untouched field arrives from the form as '', not undefined —
+  // .url() alone rejects that as invalid, so it has to be an accepted
+  // "not set" value too, then normalized to null for storage.
+  profilePictureUrl: z.union([z.string().url(), z.literal('')]).optional(),
 })
 
 employeesRouter.patch(
   '/me',
   asyncHandler(async (req, res) => {
     const data = selfEditSchema.parse(req.body)
+    if (data.profilePictureUrl === '') data.profilePictureUrl = null
     const employee = await prisma.employee.update({ where: { id: req.user.id }, data })
     await logActivity({
       type: 'PROFILE_UPDATED',
@@ -113,7 +117,7 @@ employeesRouter.patch(
       actorId: req.user.id,
       message: 'Updated their profile.',
     })
-    res.json({ ...employee, passwordHash: undefined })
+    res.json({ ...employee, passwordHash: undefined, twoFactorSecret: undefined })
   })
 )
 
@@ -133,6 +137,6 @@ employeesRouter.patch(
       actorId: req.user.id,
       message: `${req.user.id === employee.id ? 'Updated their' : "An admin updated the employee's"} profile.`,
     })
-    res.json({ ...employee, passwordHash: undefined })
+    res.json({ ...employee, passwordHash: undefined, twoFactorSecret: undefined })
   })
 )

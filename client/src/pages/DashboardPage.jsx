@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Card from '../components/Card'
 import StatusDot from '../components/StatusDot'
+import { useAuth } from '../context/AuthContext'
 import { listEmployees } from '../api/employees'
 
 export default function DashboardPage() {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
+  const { user } = useAuth()
 
   useEffect(() => {
     listEmployees()
@@ -20,9 +22,13 @@ export default function DashboardPage() {
     <div>
       <h1 className="text-lg font-semibold mb-4">Employees</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {employees.map((emp) => (
-          <Link key={emp.id} to={`/profile/${emp.id}`}>
-            <Card className="flex items-center gap-3 hover:shadow-md transition">
+        {employees.map((emp) => {
+          const card = (
+            <Card
+              className={`flex items-center gap-3 ${
+                user?.role === 'ADMIN' || emp.id === user?.id ? 'hover:shadow-md transition' : ''
+              }`}
+            >
               <div className="relative">
                 <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium text-gray-600">
                   {emp.firstName?.[0]}
@@ -40,8 +46,20 @@ export default function DashboardPage() {
                 <p className="text-xs text-gray-500">{emp.jobTitle}</p>
               </div>
             </Card>
-          </Link>
-        ))}
+          )
+
+          // Full profiles are only viewable by their owner or an admin
+          // (ARCHITECTURE.md) — a colleague's card stays a display-only tile
+          // instead of linking to a page that would just 403.
+          const canOpen = user?.role === 'ADMIN' || emp.id === user?.id
+          return canOpen ? (
+            <Link key={emp.id} to={`/profile/${emp.id}`}>
+              {card}
+            </Link>
+          ) : (
+            <div key={emp.id}>{card}</div>
+          )
+        })}
       </div>
     </div>
   )

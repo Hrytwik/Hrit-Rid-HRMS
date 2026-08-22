@@ -88,6 +88,9 @@ model Employee {
   workingDaysPerWeek  Int      @default(5)
   breakTimeHours      Float?
 
+  twoFactorSecret     String?
+  twoFactorEnabled    Boolean  @default(false)
+
   about               String?
   whatILoveAboutJob   String?
   interestsAndHobbies String?

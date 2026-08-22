@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { getMe, login as loginRequest, logout as logoutRequest } from '../api/auth'
+import { getMe, login as loginRequest, logout as logoutRequest, verify2FA as verify2FARequest } from '../api/auth'
 
 const AuthContext = createContext(null)
 
@@ -14,8 +14,18 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
+  // Returns { requires2FA: true } instead of logging in when the account has
+  // 2FA on — the caller (LoginPage) then shows the code step and calls
+  // verifyTwoFactor to finish.
   const login = async (loginIdOrEmail, password) => {
-    const { user } = await loginRequest(loginIdOrEmail, password)
+    const data = await loginRequest(loginIdOrEmail, password)
+    if (data.requires2FA) return { requires2FA: true }
+    setUser(data.user)
+    return { requires2FA: false }
+  }
+
+  const verifyTwoFactor = async (code) => {
+    const { user } = await verify2FARequest(code)
     setUser(user)
   }
 
@@ -25,7 +35,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, verifyTwoFactor, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   )
