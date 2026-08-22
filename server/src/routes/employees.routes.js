@@ -123,6 +123,10 @@ employeesRouter.patch(
 
 const adminEditSchema = createEmployeeSchema.partial().extend({
   managerId: z.string().uuid().nullable().optional(),
+  officeLocation: z.string().optional(),
+  about: z.string().optional(),
+  whatILoveAboutJob: z.string().optional(),
+  interestsAndHobbies: z.string().optional(),
 })
 
 employeesRouter.patch(
