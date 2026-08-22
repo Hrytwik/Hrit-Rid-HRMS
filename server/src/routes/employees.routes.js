@@ -8,6 +8,7 @@ import { requireAuth } from '../middleware/requireAuth.js'
 import { requireRole } from '../middleware/requireRole.js'
 import { generateLoginId } from '../lib/loginId.js'
 import { logActivity } from '../lib/logActivity.js'
+import { isWorkingDow } from '../lib/payroll.js'
 
 export const employeesRouter = Router()
 employeesRouter.use(requireAuth)
@@ -37,6 +38,11 @@ employeesRouter.get(
       },
     })
 
+    // A missing row for today isn't necessarily an absence — on a
+    // non-working day (per that employee's own schedule) it just means
+    // nobody expected them to check in, which is what OFF is for.
+    const todayDow = new Date().getDay()
+
     // Directory-level fields only — work contact info, like a company
     // phonebook. Anything private (personal email, address, DOB, salary)
     // stays behind GET /:id's self-or-admin check.
@@ -52,7 +58,8 @@ employeesRouter.get(
         phone: e.phone,
         profilePictureUrl: e.profilePictureUrl,
         managerName: e.manager ? `${e.manager.firstName} ${e.manager.lastName}` : null,
-        todayStatus: e.attendances[0]?.status ?? 'ABSENT',
+        todayStatus:
+          e.attendances[0]?.status ?? (isWorkingDow(todayDow, e.workingDaysPerWeek) ? 'ABSENT' : 'OFF'),
       }))
     )
   })

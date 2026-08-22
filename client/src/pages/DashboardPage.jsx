@@ -80,6 +80,7 @@ function TeamStatusBar({ employees }) {
     { key: 'HALF_DAY', color: 'bg-warning', label: 'Half day' },
     { key: 'LEAVE', color: 'bg-primary/40', label: 'On leave' },
     { key: 'ABSENT', color: 'bg-danger', label: 'Absent' },
+    { key: 'OFF', color: 'bg-neutral', label: 'Off' },
   ]
 
   return (
@@ -167,7 +168,8 @@ export default function DashboardPage() {
   if (loading) return <p className="text-muted">Loading…</p>
 
   const presentToday = employees.filter((e) => e.todayStatus === 'PRESENT').length
-  const awayToday = employees.length - presentToday
+  const offToday = employees.filter((e) => e.todayStatus === 'OFF').length
+  const awayToday = employees.length - presentToday - offToday
   const me = employees.find((e) => e.id === user?.id)
 
   return (
@@ -183,7 +185,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
         <StatCard icon="people" value={employees.length} label="Total Employees" />
         <StatCard icon="check" value={presentToday} label="Present Today" />
-        <StatCard icon="away" value={awayToday} label="Away Today" />
+        <StatCard icon="away" value={awayToday} label="Absent Today" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">

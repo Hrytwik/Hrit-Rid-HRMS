@@ -14,47 +14,101 @@ const EARNING_COMPONENTS = [
   { name: 'Professional Tax', type: 'FIXED', category: 'DEDUCTION', value: 200, sortOrder: 8 },
 ]
 
-const EMPLOYEES = [
-  { firstName: 'Priya', lastName: 'Nair', department: 'Engineering', jobTitle: 'Backend Engineer', wage: 85000 },
-  { firstName: 'Rohan', lastName: 'Mehta', department: 'Engineering', jobTitle: 'Frontend Engineer', wage: 80000 },
-  { firstName: 'Sara', lastName: 'Khan', department: 'Design', jobTitle: 'Product Designer', wage: 72000 },
-  { firstName: 'Arjun', lastName: 'Verma', department: 'Sales', jobTitle: 'Sales Executive', wage: 60000 },
+// `reportsTo` is a key into this same list (or 'admin') — resolved to a real
+// managerId only after the referenced person exists, so leads are created
+// in a first pass and everyone else in a second. Phone/office vary
+// deliberately so the directory cards (and "Reports To" column) aren't
+// empty across the board in a demo.
+const LEADS = [
+  {
+    key: 'karthik',
+    firstName: 'Karthik',
+    lastName: 'Rao',
+    department: 'Engineering',
+    jobTitle: 'Engineering Manager',
+    wage: 110000,
+    phone: '+91 98450 11223',
+    officeLocation: 'Bangalore HQ',
+    reportsTo: 'admin',
+  },
 ]
 
-async function createEmployeeWithData({ firstName, lastName, department, jobTitle, wage }, dateOfJoining) {
-  const loginId = await generateLoginId(prisma, { firstName, lastName, dateOfJoining })
-  const passwordHash = await bcrypt.hash('Password@123', 10)
+const EMPLOYEES = [
+  {
+    key: 'priya',
+    firstName: 'Priya',
+    lastName: 'Nair',
+    department: 'Engineering',
+    jobTitle: 'Backend Engineer',
+    wage: 85000,
+    phone: '+91 98765 43210',
+    officeLocation: 'Bangalore HQ',
+    reportsTo: 'karthik',
+  },
+  {
+    key: 'rohan',
+    firstName: 'Rohan',
+    lastName: 'Mehta',
+    department: 'Engineering',
+    jobTitle: 'Frontend Engineer',
+    wage: 80000,
+    phone: '+91 90000 12345',
+    officeLocation: 'Remote',
+    reportsTo: 'karthik',
+  },
+  {
+    key: 'meera',
+    firstName: 'Meera',
+    lastName: 'Iyer',
+    department: 'Engineering',
+    jobTitle: 'QA Engineer',
+    wage: 78000,
+    phone: '+91 99887 65432',
+    officeLocation: 'Bangalore HQ',
+    reportsTo: 'karthik',
+  },
+  {
+    key: 'sara',
+    firstName: 'Sara',
+    lastName: 'Khan',
+    department: 'Design',
+    jobTitle: 'Product Designer',
+    wage: 72000,
+    phone: '+91 91234 56789',
+    officeLocation: 'Mumbai Office',
+    reportsTo: 'admin',
+  },
+  {
+    key: 'arjun',
+    firstName: 'Arjun',
+    lastName: 'Verma',
+    department: 'Sales',
+    jobTitle: 'Sales Executive',
+    wage: 60000,
+    phone: '+91 90909 08080',
+    officeLocation: 'Mumbai Office',
+    reportsTo: 'admin',
+  },
+  {
+    key: 'ananya',
+    firstName: 'Ananya',
+    lastName: 'Desai',
+    department: 'Marketing',
+    jobTitle: 'Marketing Specialist',
+    wage: 65000,
+    phone: '+91 93333 22221',
+    officeLocation: 'Remote',
+    reportsTo: 'admin',
+  },
+]
 
-  const employee = await prisma.employee.create({
-    data: {
-      loginId,
-      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@dayflow.dev`,
-      passwordHash,
-      role: 'EMPLOYEE',
-      firstName,
-      lastName,
-      department,
-      jobTitle,
-      dateOfJoining,
-      workingDaysPerWeek: 5,
-      salaryStructure: {
-        create: { monthlyWage: wage, components: { create: EARNING_COMPONENTS } },
-      },
-      leaveAllocations: {
-        create: [
-          { type: 'PAID', allocatedDays: 18, validFrom: new Date('2026-01-01'), validTo: new Date('2026-12-31'), grantedBy: 'seed' },
-          { type: 'SICK', allocatedDays: 10, validFrom: new Date('2026-01-01'), validTo: new Date('2026-12-31'), grantedBy: 'seed' },
-        ],
-      },
-    },
-  })
-
-  // Last 14 calendar days of attendance, weekends off, mostly present.
-  // `date` is built as a UTC-midnight-normalized Date for the @db.Date
-  // column, kept entirely separate from checkIn/checkOut — mutating a
-  // shared Date object across both (setHours after using it as the date
-  // value) drifts the stored calendar day by one under timezones ahead of
-  // UTC, and collides with the adjacent day's row.
+// Status pattern is phase-shifted per employee (via `personIndex`) so the
+// same calendar day shows a genuine mix across the team instead of every
+// employee sharing an identical attendance history — a flat "everyone was
+// half-day on the same Tuesday" pattern reads as a company holiday, not
+// individual variation, and leaves the dashboard's Team Status widget
+// showing only ever 100% one status or another.
+async function seedAttendance(employeeId, personIndex) {
   const statusPattern = ['PRESENT', 'PRESENT', 'PRESENT', 'ABSENT', 'PRESENT', 'HALF_DAY', 'PRESENT']
   for (let i = 13; i >= 0; i--) {
     const day = new Date()
@@ -66,11 +120,11 @@ async function createEmployeeWithData({ firstName, lastName, department, jobTitl
     const m = day.getMonth()
     const d = day.getDate()
     const dateOnly = new Date(Date.UTC(y, m, d))
-    const status = statusPattern[i % statusPattern.length]
+    const status = statusPattern[(i + personIndex) % statusPattern.length]
 
     await prisma.attendance.create({
       data: {
-        employeeId: employee.id,
+        employeeId,
         date: dateOnly,
         status,
         checkIn: status === 'ABSENT' ? null : new Date(y, m, d, 9, 30),
@@ -78,8 +132,39 @@ async function createEmployeeWithData({ firstName, lastName, department, jobTitl
       },
     })
   }
+}
 
-  return employee
+async function createEmployee(spec, dateOfJoining, managerId) {
+  const loginId = await generateLoginId(prisma, { ...spec, dateOfJoining })
+  const passwordHash = await bcrypt.hash('Password@123', 10)
+
+  return prisma.employee.create({
+    data: {
+      loginId,
+      email: `${spec.firstName.toLowerCase()}.${spec.lastName.toLowerCase()}@dayflow.dev`,
+      passwordHash,
+      role: 'EMPLOYEE',
+      firstName: spec.firstName,
+      lastName: spec.lastName,
+      department: spec.department,
+      jobTitle: spec.jobTitle,
+      phone: spec.phone,
+      officeLocation: spec.officeLocation,
+      dateOfJoining,
+      workingDaysPerWeek: 5,
+      managerId: managerId ?? null,
+      salaryStructure: {
+        create: { monthlyWage: spec.wage, components: { create: EARNING_COMPONENTS } },
+      },
+      leaveAllocations: {
+        create: [
+          { type: 'PAID', allocatedDays: 18, validFrom: new Date('2026-01-01'), validTo: new Date('2026-12-31'), grantedBy: 'seed' },
+          { type: 'SICK', allocatedDays: 10, validFrom: new Date('2026-01-01'), validTo: new Date('2026-12-31'), grantedBy: 'seed' },
+          { type: 'UNPAID', allocatedDays: 5, validFrom: new Date('2026-01-01'), validTo: new Date('2026-12-31'), grantedBy: 'seed' },
+        ],
+      },
+    },
+  })
 }
 
 async function main() {
@@ -94,26 +179,44 @@ async function main() {
       lastName: 'User',
       department: 'Management',
       jobTitle: 'HR Officer',
+      phone: '+91 90001 23456',
+      officeLocation: 'Bangalore HQ',
       dateOfJoining: new Date('2026-01-01'),
       workingDaysPerWeek: 5,
     },
   })
   console.log(`Seeded admin: ${admin.loginId} / Admin@123`)
 
-  const employees = []
-  for (const [i, e] of EMPLOYEES.entries()) {
+  const byKey = { admin }
+  let personIndex = 0
+
+  // Leads first — later hires' reportsTo can reference them.
+  for (const spec of LEADS) {
     const joinDate = new Date('2026-01-01')
-    joinDate.setMonth(joinDate.getMonth() + i)
-    const employee = await createEmployeeWithData(e, joinDate)
+    const employee = await createEmployee(spec, joinDate, byKey[spec.reportsTo].id)
+    byKey[spec.key] = employee
+    await seedAttendance(employee.id, personIndex++)
+    console.log(`Seeded lead: ${employee.loginId} (${employee.firstName} ${employee.lastName}) / Password@123`)
+  }
+
+  const employees = []
+  for (const [i, spec] of EMPLOYEES.entries()) {
+    const joinDate = new Date('2026-01-01')
+    joinDate.setMonth(joinDate.getMonth() + i + 1)
+    const employee = await createEmployee(spec, joinDate, byKey[spec.reportsTo].id)
+    byKey[spec.key] = employee
     employees.push(employee)
+    await seedAttendance(employee.id, personIndex++)
     console.log(`Seeded employee: ${employee.loginId} (${employee.firstName} ${employee.lastName}) / Password@123`)
   }
 
-  // A couple of leave requests so Time Off and the analytics feed aren't empty on first login.
-  const [priya, rohan] = employees
+  // A handful of leave requests spanning every type/status combination, so
+  // Time Off, Analytics, and the activity feed all have real variety on
+  // first login — including one APPROVED unpaid request, the one case that
+  // actually docks pay in the leave-aware payroll calculation.
   const pendingLeave = await prisma.leaveRequest.create({
     data: {
-      employeeId: priya.id,
+      employeeId: byKey.priya.id,
       type: 'SICK',
       startDate: new Date(),
       endDate: new Date(),
@@ -122,39 +225,66 @@ async function main() {
     },
   })
   await prisma.activityLog.create({
-    data: {
-      type: 'LEAVE_REQUESTED',
-      subjectId: priya.id,
-      actorId: priya.id,
-      message: 'Requested sick leave.',
-    },
+    data: { type: 'LEAVE_REQUESTED', subjectId: byKey.priya.id, actorId: byKey.priya.id, message: 'Requested sick leave.' },
   })
 
-  const approvedStart = new Date()
-  approvedStart.setDate(approvedStart.getDate() - 5)
-  const approvedEnd = new Date()
-  approvedEnd.setDate(approvedEnd.getDate() - 4)
+  const paidStart = new Date()
+  paidStart.setDate(paidStart.getDate() - 5)
+  const paidEnd = new Date()
+  paidEnd.setDate(paidEnd.getDate() - 4)
   await prisma.leaveRequest.create({
     data: {
-      employeeId: rohan.id,
+      employeeId: byKey.rohan.id,
       type: 'PAID',
-      startDate: approvedStart,
-      endDate: approvedEnd,
+      startDate: paidStart,
+      endDate: paidEnd,
       status: 'APPROVED',
       reviewedBy: admin.id,
       reviewedAt: new Date(),
     },
   })
   await prisma.activityLog.create({
-    data: {
-      type: 'LEAVE_APPROVED',
-      subjectId: rohan.id,
-      actorId: admin.id,
-      message: 'Leave request approved.',
-    },
+    data: { type: 'LEAVE_APPROVED', subjectId: byKey.rohan.id, actorId: admin.id, message: 'Leave request approved.' },
   })
 
-  console.log(`Seeded ${employees.length} employees, 1 pending + 1 approved leave request.`)
+  const unpaidStart = new Date()
+  unpaidStart.setDate(unpaidStart.getDate() - 3)
+  await prisma.leaveRequest.create({
+    data: {
+      employeeId: byKey.arjun.id,
+      type: 'UNPAID',
+      startDate: unpaidStart,
+      endDate: unpaidStart,
+      remarks: 'Personal errand.',
+      status: 'APPROVED',
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+    },
+  })
+  await prisma.activityLog.create({
+    data: { type: 'LEAVE_APPROVED', subjectId: byKey.arjun.id, actorId: admin.id, message: 'Leave request approved.' },
+  })
+
+  const rejectedStart = new Date()
+  rejectedStart.setDate(rejectedStart.getDate() - 10)
+  await prisma.leaveRequest.create({
+    data: {
+      employeeId: byKey.ananya.id,
+      type: 'SICK',
+      startDate: rejectedStart,
+      endDate: rejectedStart,
+      remarks: 'Feeling under the weather.',
+      status: 'REJECTED',
+      adminComment: 'No sick note on file — please resubmit with documentation.',
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+    },
+  })
+  await prisma.activityLog.create({
+    data: { type: 'LEAVE_REJECTED', subjectId: byKey.ananya.id, actorId: admin.id, message: 'Leave request rejected.' },
+  })
+
+  console.log(`Seeded ${1 + LEADS.length + employees.length} people (1 admin, ${LEADS.length} lead, ${employees.length} employees), 4 leave requests across PAID/SICK/UNPAID and PENDING/APPROVED/REJECTED.`)
 }
 
 main()

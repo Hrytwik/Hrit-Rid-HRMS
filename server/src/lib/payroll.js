@@ -80,7 +80,7 @@ function isInMonth(date, year, month) {
 // 5->Mon-Fri and 6->Mon-Sat behavior this generalizes.
 const WEEK_ORDER_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0]
 
-function isWorkingDow(dow, workingDaysPerWeek) {
+export function isWorkingDow(dow, workingDaysPerWeek) {
   const n = Math.min(7, Math.max(0, Math.trunc(workingDaysPerWeek ?? 5)))
   return WEEK_ORDER_FROM_MONDAY.slice(0, n).includes(dow)
 }
