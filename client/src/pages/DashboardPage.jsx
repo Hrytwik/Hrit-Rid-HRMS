@@ -1,26 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Card from '../components/Card'
+import Button from '../components/Button'
 import StatusDot from '../components/StatusDot'
+import AddEmployeeModal from '../components/AddEmployeeModal'
 import { useAuth } from '../context/AuthContext'
 import { listEmployees } from '../api/employees'
 
 export default function DashboardPage() {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
+  const [addOpen, setAddOpen] = useState(false)
   const { user } = useAuth()
 
+  const refresh = () => listEmployees().then(setEmployees)
+
   useEffect(() => {
-    listEmployees()
-      .then(setEmployees)
-      .finally(() => setLoading(false))
+    refresh().finally(() => setLoading(false))
   }, [])
 
   if (loading) return <p className="text-gray-500">Loading…</p>
 
   return (
     <div>
-      <h1 className="text-lg font-semibold mb-4">Employees</h1>
+      <div className="flex items-center justify-between mb-4">
+        <h1 className="text-lg font-semibold">Employees</h1>
+        {user?.role === 'ADMIN' && <Button onClick={() => setAddOpen(true)}>Add Employee</Button>}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {employees.map((emp) => {
           const card = (
@@ -61,6 +68,8 @@ export default function DashboardPage() {
           )
         })}
       </div>
+
+      <AddEmployeeModal open={addOpen} onClose={() => setAddOpen(false)} onCreated={refresh} />
     </div>
   )
 }
