@@ -30,19 +30,38 @@ salaryRouter.get(
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'No salary structure set up for this employee yet.' } })
     }
 
+    // "This month" is determined from the server's local calendar (the
+    // business operates in one timezone), but the boundary Date objects used
+    // to query the DB must be UTC-constructed: Attendance.date is a @db.Date
+    // column that Prisma always round-trips as a UTC-midnight instant, so a
+    // local-time `new Date(y, m, 1)` here would silently shift by a day on
+    // any server timezone ahead of UTC (see payroll.js's isInMonth comment).
     const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-    const attendanceRows = await prisma.attendance.findMany({
-      where: { employeeId: req.params.employeeId, date: { gte: monthStart, lt: monthEnd } },
-    })
+    const year = now.getFullYear()
+    const month = now.getMonth() + 1
+    const monthStart = new Date(Date.UTC(year, month - 1, 1))
+    const monthEnd = new Date(Date.UTC(year, month, 1))
+    const [attendanceRows, leaveRequests] = await Promise.all([
+      prisma.attendance.findMany({
+        where: { employeeId: req.params.employeeId, date: { gte: monthStart, lt: monthEnd } },
+      }),
+      prisma.leaveRequest.findMany({
+        where: {
+          employeeId: req.params.employeeId,
+          status: 'APPROVED',
+          startDate: { lt: monthEnd },
+          endDate: { gte: monthStart },
+        },
+      }),
+    ])
 
     const calculated = calculateSalary(structure)
     const payable = calculatePayableDays({
       workingDaysPerWeek: employee.workingDaysPerWeek,
       attendanceRows,
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
+      leaveRequests,
+      year,
+      month,
     })
 
     res.json({ ...calculated, payableDays: payable })
@@ -53,7 +72,7 @@ const componentSchema = z.object({
   name: z.string().min(1),
   type: z.enum(['FIXED', 'PERCENT_OF_WAGE', 'PERCENT_OF_BASIC', 'REMAINDER']),
   category: z.enum(['EARNING', 'PF_EMPLOYEE', 'PF_EMPLOYER', 'DEDUCTION']),
-  value: z.number(),
+  value: z.number().nonnegative('Value cannot be negative.'),
   sortOrder: z.number().int().optional(),
 })
 
@@ -67,6 +86,27 @@ salaryRouter.patch(
   requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const data = updateSalarySchema.parse(req.body)
+
+    // Every individual value being non-negative doesn't guarantee the
+    // *derived* REMAINDER amount is — an oversized FIXED/PERCENT component
+    // alone can push it negative (e.g. a ₹100,000 fixed allowance on a
+    // ₹50,000 wage). Reuse the real calculator itself as a dry run rather
+    // than re-deriving this rule separately and risking drift from the
+    // actual math.
+    const preview = calculateSalary({
+      monthlyWage: data.monthlyWage,
+      components: data.components.map((c, i) => ({ ...c, id: `preview-${i}` })),
+    })
+    const negativeRemainder = preview.components.find((c) => c.type === 'REMAINDER' && c.computedValue < 0)
+    if (negativeRemainder) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: `These components add up to more than the monthly wage — "${negativeRemainder.name}" would be ₹${negativeRemainder.computedValue.toFixed(2)}.`,
+          field: 'components',
+        },
+      })
+    }
 
     const structure = await prisma.salaryStructure.upsert({
       where: { employeeId: req.params.employeeId },

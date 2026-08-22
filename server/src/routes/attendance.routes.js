@@ -8,10 +8,16 @@ import { logActivity } from '../lib/logActivity.js'
 export const attendanceRouter = Router()
 attendanceRouter.use(requireAuth)
 
+// Attendance.date is a Postgres @db.Date column — Prisma always round-trips
+// it as a UTC-midnight instant, so the value written here must be
+// UTC-constructed. "Today" is still determined from the server's local
+// calendar (the business operates in one timezone), only the Date object
+// handed to Prisma needs to be UTC-anchored — a local `setHours(0,0,0,0)`
+// silently persists the wrong calendar day on any server timezone ahead of
+// UTC (every check-in lands on yesterday's date column).
 function startOfToday() {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
+  const now = new Date()
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
 }
 
 attendanceRouter.post(

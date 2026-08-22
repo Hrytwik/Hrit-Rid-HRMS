@@ -9,6 +9,24 @@ import { logActivity } from '../lib/logActivity.js'
 export const leaveRouter = Router()
 leaveRouter.use(requireAuth)
 
+// startDate/endDate/validFrom/validTo are calendar-day values (LeaveRequest
+// and LeaveAllocation date columns), not real timestamps — but they're
+// stored as plain `DateTime`, not `@db.Date`. `z.coerce.date()` would trust
+// whatever instant the client's Date serialization produces, which silently
+// lands on the wrong UTC calendar day if the client ever serializes a
+// local-timezone midnight (a common date-picker pattern) — the exact bug
+// class already fixed for Attendance.date elsewhere in this codebase.
+// Requiring a plain YYYY-MM-DD string and building UTC midnight from its
+// literal digits sidesteps that ambiguity entirely: there's no instant to
+// misinterpret.
+const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format.')
+  .transform((s) => {
+    const [y, m, d] = s.split('-').map(Number)
+    return new Date(Date.UTC(y, m - 1, d))
+  })
+
 const listQuerySchema = z.object({
   employeeId: z.string().uuid().optional(),
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
@@ -33,8 +51,8 @@ leaveRouter.get(
 
 const createRequestSchema = z.object({
   type: z.enum(['PAID', 'SICK', 'UNPAID']),
-  startDate: z.coerce.date(),
-  endDate: z.coerce.date(),
+  startDate: dateOnly,
+  endDate: dateOnly,
   remarks: z.string().optional(),
   attachmentUrl: z.string().url().optional(),
 })
@@ -100,8 +118,8 @@ const createAllocationSchema = z.object({
   employeeId: z.string().uuid(),
   type: z.enum(['PAID', 'SICK', 'UNPAID']),
   allocatedDays: z.number().positive(),
-  validFrom: z.coerce.date(),
-  validTo: z.coerce.date(),
+  validFrom: dateOnly,
+  validTo: dateOnly,
 })
 
 leaveRouter.post(

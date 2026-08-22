@@ -347,10 +347,21 @@ payslip history):
 7. `Net Pay = Wage − PF(employee) − Professional Tax`
 
 **Attendance → payroll link:** payable days for a month = total working days
-(from `workingDaysPerWeek`) minus unpaid-leave/absence days from that month's
-`Attendance` records. Shown as a live computed figure ("22/24 payable days this
-month"), not a stored or exportable payslip — payslip PDF export and other
-reporting are out of scope for this build.
+(from `workingDaysPerWeek`, generalized to any 0-7 value — the first N days of
+Mon..Sun count as working days) minus deductions. A day covered by an
+**APPROVED** `LeaveRequest` is resolved by that leave's type alone — PAID/SICK
+never dock pay, UNPAID always does — regardless of what `Attendance` shows for
+that same day. PENDING/REJECTED leave requests never affect payability.
+Outside of approved-leave days, an ABSENT or LEAVE-without-approval Attendance
+row docks a full day and HALF_DAY docks half a day. Shown as a live computed
+figure ("22/24 payable days this month"), not a stored or exportable payslip —
+payslip PDF export and other reporting are out of scope for this build.
+
+Note for whoever builds leave-request submission: `LeaveRequest.startDate`/
+`endDate` are plain `DateTime` columns (not `@db.Date`), so a date picker that
+serializes a local-timezone midnight (a common pattern) can land on the wrong
+UTC calendar day under a timezone behind the intended one — construct these as
+UTC midnight explicitly, the same discipline `Attendance.date` requires.
 
 ## Validation & error handling
 

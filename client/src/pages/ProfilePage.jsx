@@ -102,7 +102,14 @@ export default function ProfilePage() {
         </>
       )}
 
-      {tab === 'Salary Info' && <SalaryTab employeeId={targetId} />}
+      {/* key={targetId}: forces a full remount when switching between
+          employees so SalaryTab's internal state (in particular `editing`)
+          can't survive across employees — without this, an admin mid-edit
+          on one employee's salary who navigates to another's profile would
+          briefly render the edit form for the new employee pre-filled with
+          the previous employee's stale data, since React Router doesn't
+          remount on a route param change alone. */}
+      {tab === 'Salary Info' && <SalaryTab key={targetId} employeeId={targetId} />}
     </div>
   )
 }

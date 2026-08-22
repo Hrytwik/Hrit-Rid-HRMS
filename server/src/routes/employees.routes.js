@@ -12,11 +12,14 @@ import { logActivity } from '../lib/logActivity.js'
 export const employeesRouter = Router()
 employeesRouter.use(requireAuth)
 
+// Same UTC-construction requirement as attendance.routes.js's startOfToday()
+// — Attendance.date is @db.Date, so the query boundary must be UTC-anchored
+// or this silently reads the wrong day's row on any server timezone ahead of
+// UTC (dashboard would show yesterday's status as "today").
 function todayRange() {
-  const start = new Date()
-  start.setHours(0, 0, 0, 0)
-  const end = new Date(start)
-  end.setDate(end.getDate() + 1)
+  const now = new Date()
+  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + 1))
   return { start, end }
 }
 
