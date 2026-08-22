@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  LEAVE
+  OFF
+}
+
+enum LeaveType {
+  PAID
+  SICK
+  UNPAID
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ComponentType {
+  FIXED
+  PERCENT_OF_WAGE
+  PERCENT_OF_BASIC
+  REMAINDER
+}
+
+enum ComponentCategory {
+  EARNING
+  PF_EMPLOYEE
+  PF_EMPLOYER
+  DEDUCTION
+}
+
+enum ActivityType {
+  CHECK_IN
+  CHECK_OUT
+  LEAVE_REQUESTED
+  LEAVE_APPROVED
+  LEAVE_REJECTED
+  SALARY_UPDATED
+  EMPLOYEE_CREATED
+  PROFILE_UPDATED
+}
+
+model Employee {
+  id                  String   @id @default(uuid())
+  loginId             String   @unique
+  email               String   @unique
+  personalEmail       String?
+  passwordHash        String
+  role                Role     @default(EMPLOYEE)
+
+  firstName           String
+  lastName            String
+  phone               String?
+  address             String?
+  officeLocation      String?
+  dob                 DateTime?
+  gender              String?
+  nationality         String?
+  maritalStatus       String?
+  dateOfJoining       DateTime
+  jobTitle            String?
+  department          String?
+  profilePictureUrl   String?
+
+  panNumber           String?
+  uanNumber           String?
+  bankAccountNumber   String?
+  bankName            String?
+  ifscCode            String?
+
+  workingDaysPerWeek  Int      @default(5)
+  breakTimeHours      Float?
+
+  about               String?
+  whatILoveAboutJob   String?
+  interestsAndHobbies String?
+
+  managerId           String?
+  manager             Employee?  @relation("ManagerReports", fields: [managerId], references: [id])
+  reports             Employee[] @relation("ManagerReports")
+
+  salaryStructure     SalaryStructure?
+  attendances         Attendance[]
+  leaveRequests       LeaveRequest[]
+  leaveAllocations    LeaveAllocation[]
+  skills              EmployeeSkill[]
+  certifications      EmployeeCertification[]
+  documents           Document[]
+  activityAsSubject   ActivityLog[] @relation("ActivitySubject")
+  activityAsActor     ActivityLog[] @relation("ActivityActor")
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model SalaryStructure {
+  id          String            @id @default(uuid())
+  employeeId  String            @unique
+  employee    Employee          @relation(fields: [employeeId], references: [id])
+  monthlyWage Decimal
+  components  SalaryComponent[]
+}
+
+model SalaryComponent {
+  id                String            @id @default(uuid())
+  salaryStructureId String
+  salaryStructure   SalaryStructure   @relation(fields: [salaryStructureId], references: [id])
+  name              String
+  type              ComponentType
+  category          ComponentCategory
+  value             Decimal
+  sortOrder         Int               @default(0)
+}
+
+model Attendance {
+  id         String           @id @default(uuid())
+  employeeId String
+  employee   Employee         @relation(fields: [employeeId], references: [id])
+  date       DateTime         @db.Date
+  checkIn    DateTime?
+  checkOut   DateTime?
+  status     AttendanceStatus
+  extraHours Float?
+
+  @@unique([employeeId, date])
+}
+
+model LeaveAllocation {
+  id            String    @id @default(uuid())
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  type          LeaveType
+  allocatedDays Float
+  validFrom     DateTime
+  validTo       DateTime
+  grantedBy     String
+  createdAt     DateTime  @default(now())
+}
+
+model LeaveRequest {
+  id            String      @id @default(uuid())
+  employeeId    String
+  employee      Employee    @relation(fields: [employeeId], references: [id])
+  type          LeaveType
+  startDate     DateTime
+  endDate       DateTime
+  remarks       String?
+  status        LeaveStatus @default(PENDING)
+  adminComment  String?
+  attachmentUrl String?
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([employeeId, status])
+}
+
+model EmployeeSkill {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  name       String
+}
+
+model EmployeeCertification {
+  id            String    @id @default(uuid())
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  name          String
+  issuer        String?
+  issuedDate    DateTime?
+  credentialUrl String?
+}
+
+model Document {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  fileName   String
+  fileUrl    String
+  docType    String
+  uploadedAt DateTime @default(now())
+}
+
+// Append-only. Every mutating action that matters to a human writes one row
+// here: check-in/out, leave lifecycle, salary edits, employee creation,
+// profile edits. Feeds the employee dashboard's "recent activity", the admin
+// activity feed, the analytics dashboard's activity timeline, and doubles as
+// a lightweight audit trail — who did what, to whom, when.
+model ActivityLog {
+  id         String       @id @default(uuid())
+  type       ActivityType
+
+  subjectId  String
+  subject    Employee     @relation("ActivitySubject", fields: [subjectId], references: [id])
+
+  actorId    String
+  actor      Employee     @relation("ActivityActor", fields: [actorId], references: [id])
+
+  message    String
+  metadata   Json?
+  createdAt  DateTime     @default(now())
+
+  @@index([subjectId, createdAt])
+  @@index([createdAt])
+}

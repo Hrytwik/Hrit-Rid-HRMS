@@ -9,3 +9,22 @@ Human Resource Management System - 8 hours-1.png
 
 # OS junk
 .DS_Store
+
+# Dependencies & build output
+node_modules/
+client/dist/
+server/src/uploads/*
+!server/src/uploads/.gitkeep
+
+# Env
+.env
+.env.local
+
+# Editor
+.vscode/
+.idea/
+
+# Local strategy notes — not part of the submission
+idea.md
+work-division.md
+

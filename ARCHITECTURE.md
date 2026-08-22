@@ -124,6 +124,8 @@ model Employee {
   skills               EmployeeSkill[]
   certifications       EmployeeCertification[]
   documents            Document[]
+  activityAsSubject    ActivityLog[] @relation("ActivitySubject")
+  activityAsActor      ActivityLog[] @relation("ActivityActor")
 
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -219,6 +221,21 @@ model Document {
   docType    String
   uploadedAt DateTime @default(now())
 }
+
+model ActivityLog {
+  id        String       @id @default(uuid())
+  type      ActivityType
+  subjectId String
+  subject   Employee     @relation("ActivitySubject", fields: [subjectId], references: [id])
+  actorId   String
+  actor     Employee     @relation("ActivityActor", fields: [actorId], references: [id])
+  message   String
+  metadata  Json?
+  createdAt DateTime     @default(now())
+
+  @@index([subjectId, createdAt])
+  @@index([createdAt])
+}
 ```
 
 Notes on the model:
@@ -236,6 +253,36 @@ Notes on the model:
   PF (deducted from net pay), employer-side PF (a company cost only, shown for
   transparency, does not affect employee net pay), and deductions like
   Professional Tax.
+- `ActivityLog` is append-only, written by the backend service layer (never the
+  client). `subjectId` is who the event is about, `actorId` is who performed it
+  — for a self check-in they're the same employee; for a leave approval,
+  `actor` is the admin and `subject` is the employee whose leave changed. This
+  is the one table that isn't a bare CRUD resource — it exists specifically to
+  feed the recent-activity feed and the analytics dashboard's timeline without
+  re-deriving "what happened" from scattered `updatedAt` columns, and doubles
+  as an audit trail (who approved what, when).
+
+## Analytics dashboard
+
+Read-only, no new mutable state beyond `ActivityLog` — every metric is a live
+aggregate query against `Attendance` / `LeaveRequest` / `SalaryStructure`, not
+a cached snapshot, so it can't go stale relative to the rest of the app.
+
+- **Attendance trend** — present/absent/half-day counts per day over a date
+  range, `GROUP BY date, status` on `Attendance`.
+- **Leave summary** — allocated vs. spent days per `LeaveType`, per employee or
+  company-wide; spent = approved `LeaveRequest` rows minus each request's
+  `(endDate - startDate)`.
+- **Payroll cost breakdown** — sum of `SalaryComponent` by `category`
+  (`EARNING` / `PF_EMPLOYEE` / `PF_EMPLOYER` / `DEDUCTION`) across all
+  employees, admin-only.
+- **Recent activity feed** — latest `ActivityLog` rows, scoped to the logged-in
+  employee (their own events) on the employee dashboard, or company-wide on
+  the admin dashboard.
+
+Admin sees company-wide numbers; an employee sees only their own attendance
+trend, their own leave summary, and their own activity feed — no payroll cost
+breakdown (that stays admin-only, same rule as salary editing).
 
 ## Authentication & authorization
 
@@ -258,6 +305,7 @@ Notes on the model:
 | Attendance | `POST /api/attendance/check-in`, `POST /api/attendance/check-out`, `GET /api/attendance` (own, or all for admin) |
 | Leave | `GET/POST /api/leave/requests`, `PATCH /api/leave/requests/:id` (approve/reject, admin), `GET/POST /api/leave/allocations` (admin) |
 | Salary | `GET /api/salary/:employeeId` (own read-only, or any for admin), `PATCH /api/salary/:employeeId` (admin only) |
+| Analytics | `GET /api/analytics/attendance-trend`, `GET /api/analytics/leave-summary`, `GET /api/analytics/payroll-breakdown` (admin only), `GET /api/analytics/activity` (own, or all for admin) |
 
 ## Payroll calculation
 
@@ -294,7 +342,8 @@ reporting are out of scope for this build.
 - Integration tests (Supertest, against a dedicated test database reset between
   runs) on: auth success/failure/role-gating, employee CRUD + validation errors,
   attendance check-in/out and the one-row-per-day constraint, the full leave
-  request lifecycle, salary edit permissions.
+  request lifecycle, salary edit permissions, an `ActivityLog` row written on
+  each of the above.
 - Frontend tests (Vitest + React Testing Library) on components with real logic:
   login form, leave request form, check-in/out state, admin approval actions.
 
@@ -318,3 +367,11 @@ A starting point — adjust freely once you've both read this.
 
 Both tracks depend on the schema existing first, so start there together, then
 split.
+
+`ActivityLog` writes are a one-line call added at the end of each mutation
+that already exists in someone's track (check-in writes from Track B,
+employee creation writes from Track A) — not a separate task, just a shared
+helper (`logActivity(type, subjectId, actorId, message)`) both tracks import.
+The analytics dashboard itself (routes + the one frontend page) is a joint
+task for the last integration block, once both tracks' tables have real data
+to aggregate — see below.
