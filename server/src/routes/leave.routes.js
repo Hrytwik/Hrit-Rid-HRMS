@@ -44,7 +44,14 @@ leaveRouter.get(
       employeeId: req.user.role === 'ADMIN' ? employeeId : req.user.id,
       ...(status && { status }),
     }
-    const rows = await prisma.leaveRequest.findMany({ where, orderBy: { createdAt: 'desc' } })
+    const rows = await prisma.leaveRequest.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      // Admin's view mixes every employee's requests — without a name, an
+      // approve/reject list is unusable (nothing to identify whose request
+      // is whose). Only select what's needed, not the whole employee row.
+      include: { employee: { select: { firstName: true, lastName: true } } },
+    })
     res.json(rows)
   })
 )
