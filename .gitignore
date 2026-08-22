@@ -1,0 +1,17 @@
+# Personal hackathon reference material — not part of the submission
+Dayflow - Human Resource Management System.pdf
+Odoo Hackathon Participant Document.pdf
+Gmail - Event_ Odoo x NMIT Bangalore Hackathon '26.pdf
+their-expectations.md
+Human Resource Management System - 8 hours.excalidraw
+Human Resource Management System - 8 hours.svg
+Human Resource Management System - 8 hours-1.png
+
+# AI tooling — no trace in the submission
+CLAUDE.md
+.claude/
+.claude-mem/
+docs/superpowers/
+
+# OS junk
+.DS_Store
