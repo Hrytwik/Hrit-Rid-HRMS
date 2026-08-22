@@ -15,6 +15,7 @@ Human Resource Management System - 8 hours.svg
 Human Resource Management System - 8 hours-1.png
 idea.md
 work-division.md
+workflow.md
 
 server/src/uploads/*
 !server/src/uploads/.gitkeep
