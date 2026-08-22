@@ -2,10 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TimeOffPage from './TimeOffPage'
-import { listLeaveRequests, createLeaveRequest, reviewLeaveRequest } from '../api/leave'
+import {
+  listLeaveRequests,
+  createLeaveRequest,
+  reviewLeaveRequest,
+  listLeaveAllocations,
+  createLeaveAllocation,
+} from '../api/leave'
+import { listEmployees } from '../api/employees'
 import { useAuth } from '../context/AuthContext'
 
 vi.mock('../api/leave')
+vi.mock('../api/employees')
 vi.mock('../context/AuthContext')
 
 const PENDING_ROW = {
@@ -33,6 +41,11 @@ function mockAuth(role) {
 describe('TimeOffPage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // Both tabs' data fetch on mount regardless of which tab is active —
+    // give every test a harmless default so tests that only care about the
+    // Time Off tab don't need to know about Allocation's fetches too.
+    listLeaveAllocations.mockResolvedValue([])
+    listEmployees.mockResolvedValue([])
   })
 
   it('opens the request modal and submits a correctly-typed payload', async () => {
@@ -152,5 +165,81 @@ describe('TimeOffPage', () => {
     await user.click(screen.getByRole('button', { name: /confirm reject/i }))
 
     await waitFor(() => expect(reviewLeaveRequest).toHaveBeenCalledWith('r1', { status: 'REJECTED', adminComment: undefined }))
+  })
+
+  describe('Allocation tab', () => {
+    const ALLOCATION = {
+      id: 'a1',
+      employeeId: 'e1',
+      type: 'PAID',
+      allocatedDays: 18,
+      validFrom: '2026-01-01T00:00:00.000Z',
+      validTo: '2026-12-31T00:00:00.000Z',
+      employee: { firstName: 'Priya', lastName: 'Nair' },
+    }
+
+    it('a non-admin sees their own allocations and no grant button', async () => {
+      mockAuth('EMPLOYEE')
+      listLeaveRequests.mockResolvedValue([])
+      listLeaveAllocations.mockResolvedValue([ALLOCATION])
+      const user = userEvent.setup()
+
+      render(<TimeOffPage />)
+      await user.click(screen.getByRole('button', { name: /^allocation$/i }))
+
+      expect(await screen.findByText('18')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /grant allocation/i })).not.toBeInTheDocument()
+      expect(screen.queryByText('Priya Nair')).not.toBeInTheDocument() // no Employee column for non-admin
+    })
+
+    it('an admin can grant a new allocation with a correctly-typed payload', async () => {
+      mockAuth('ADMIN')
+      listLeaveRequests.mockResolvedValue([])
+      listLeaveAllocations.mockResolvedValue([])
+      listEmployees.mockResolvedValue([{ id: 'e5', firstName: 'Arjun', lastName: 'Verma' }])
+      createLeaveAllocation.mockResolvedValue({ ...ALLOCATION, id: 'a2' })
+      const user = userEvent.setup()
+
+      render(<TimeOffPage />)
+      await user.click(screen.getByRole('button', { name: /^allocation$/i }))
+      await user.click(await screen.findByRole('button', { name: /grant allocation/i }))
+
+      await user.selectOptions(screen.getByLabelText(/employee/i), 'e5')
+      await user.selectOptions(screen.getByLabelText(/time off type/i), 'SICK')
+      await user.type(screen.getByLabelText(/allocated days/i), '10')
+      await user.type(screen.getByLabelText(/valid from/i), '2026-01-01')
+      await user.type(screen.getByLabelText(/valid to/i), '2026-12-31')
+      await user.click(screen.getByRole('button', { name: /^submit$/i }))
+
+      await waitFor(() => expect(createLeaveAllocation).toHaveBeenCalledTimes(1))
+      expect(createLeaveAllocation).toHaveBeenCalledWith({
+        employeeId: 'e5',
+        type: 'SICK',
+        allocatedDays: 10,
+        validFrom: '2026-01-01',
+        validTo: '2026-12-31',
+      })
+    })
+
+    it('blocks submission client-side when valid-to is before valid-from', async () => {
+      mockAuth('ADMIN')
+      listLeaveRequests.mockResolvedValue([])
+      listLeaveAllocations.mockResolvedValue([])
+      listEmployees.mockResolvedValue([{ id: 'e5', firstName: 'Arjun', lastName: 'Verma' }])
+      const user = userEvent.setup()
+
+      render(<TimeOffPage />)
+      await user.click(screen.getByRole('button', { name: /^allocation$/i }))
+      await user.click(await screen.findByRole('button', { name: /grant allocation/i }))
+
+      await user.selectOptions(screen.getByLabelText(/employee/i), 'e5')
+      await user.type(screen.getByLabelText(/allocated days/i), '10')
+      await user.type(screen.getByLabelText(/valid from/i), '2026-12-31')
+      await user.type(screen.getByLabelText(/valid to/i), '2026-01-01')
+      await user.click(screen.getByRole('button', { name: /^submit$/i }))
+
+      expect(await screen.findByText(/valid-to date must be on or after/i)).toBeInTheDocument()
+      expect(createLeaveAllocation).not.toHaveBeenCalled()
+    })
   })
 })

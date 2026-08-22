@@ -116,7 +116,11 @@ leaveRouter.get(
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'You can only view your own leave allocations.' } })
     }
     const where = { employeeId: req.user.role === 'ADMIN' ? employeeId : req.user.id }
-    const rows = await prisma.leaveAllocation.findMany({ where, orderBy: { validFrom: 'desc' } })
+    const rows = await prisma.leaveAllocation.findMany({
+      where,
+      orderBy: { validFrom: 'desc' },
+      include: { employee: { select: { firstName: true, lastName: true } } },
+    })
     res.json(rows)
   })
 )
@@ -134,6 +138,10 @@ leaveRouter.post(
   requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const data = createAllocationSchema.parse(req.body)
+    if (data.validTo < data.validFrom) {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid-to date must be on or after the valid-from date.', field: 'validTo' } })
+    }
+
     const allocation = await prisma.leaveAllocation.create({ data: { ...data, grantedBy: req.user.id } })
     res.status(201).json(allocation)
   })
