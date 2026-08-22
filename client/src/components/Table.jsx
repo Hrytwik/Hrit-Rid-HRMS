@@ -1,15 +1,15 @@
 export default function Table({ columns, rows, emptyMessage = 'No records yet.' }) {
   if (!rows?.length) {
-    return <p className="text-sm text-gray-500 py-6 text-center">{emptyMessage}</p>
+    return <p className="text-sm text-muted py-8 text-center">{emptyMessage}</p>
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left">
+    <div className="overflow-x-auto -mx-2">
+      <table className="w-full text-sm text-left border-separate [border-spacing:0_0.4rem]">
         <thead>
-          <tr className="border-b border-gray-200 text-gray-500">
+          <tr>
             {columns.map((col) => (
-              <th key={col.key} className="py-2 px-3 font-medium">
+              <th key={col.key} className="py-2 px-4 font-semibold text-muted text-xs uppercase tracking-wide">
                 {col.header}
               </th>
             ))}
@@ -17,9 +17,14 @@ export default function Table({ columns, rows, emptyMessage = 'No records yet.' 
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={row.id ?? i} className="border-b border-gray-100 last:border-0">
-              {columns.map((col) => (
-                <td key={col.key} className="py-2 px-3">
+            <tr key={row.id ?? i} className="group">
+              {columns.map((col, ci) => (
+                <td
+                  key={col.key}
+                  className={`py-3 px-4 bg-cream-deep/60 group-hover:bg-cream-deep transition ${
+                    ci === 0 ? 'rounded-l-2xl' : ''
+                  } ${ci === columns.length - 1 ? 'rounded-r-2xl' : ''}`}
+                >
                   {col.render ? col.render(row) : row[col.key]}
                 </td>
               ))}

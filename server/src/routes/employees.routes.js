@@ -31,16 +31,27 @@ employeesRouter.get(
     const { start, end } = todayRange()
     const employees = await prisma.employee.findMany({
       orderBy: { firstName: 'asc' },
-      include: { attendances: { where: { date: { gte: start, lt: end } }, take: 1 } },
+      include: {
+        attendances: { where: { date: { gte: start, lt: end } }, take: 1 },
+        manager: { select: { firstName: true, lastName: true } },
+      },
     })
 
+    // Directory-level fields only — work contact info, like a company
+    // phonebook. Anything private (personal email, address, DOB, salary)
+    // stays behind GET /:id's self-or-admin check.
     res.json(
       employees.map((e) => ({
         id: e.id,
         firstName: e.firstName,
         lastName: e.lastName,
         jobTitle: e.jobTitle,
+        department: e.department,
+        officeLocation: e.officeLocation,
+        email: e.email,
+        phone: e.phone,
         profilePictureUrl: e.profilePictureUrl,
+        managerName: e.manager ? `${e.manager.firstName} ${e.manager.lastName}` : null,
         todayStatus: e.attendances[0]?.status ?? 'ABSENT',
       }))
     )

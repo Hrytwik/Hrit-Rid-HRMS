@@ -9,11 +9,15 @@ import { setup2FA, enable2FA, disable2FA } from '../api/auth'
 
 const TABS = ['Personal', 'Private Info', 'Salary Info']
 
+const inputClass =
+  'w-full border border-border bg-cream/60 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent'
+const labelClass = 'block text-xs font-semibold text-ink-soft mb-1.5'
+
 function Field({ label, value }) {
   return (
     <div>
-      <p className="text-xs text-gray-500">{label}</p>
-      <p className="text-sm text-gray-900">{value || '—'}</p>
+      <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-1">{label}</p>
+      <p className="text-sm text-ink">{value || '—'}</p>
     </div>
   )
 }
@@ -44,32 +48,32 @@ export default function ProfilePage() {
       .finally(() => setLoading(false))
   }, [targetId])
 
-  if (loading) return <p className="text-gray-500">Loading…</p>
+  if (loading) return <p className="text-muted">Loading…</p>
   if (error) return <p className="text-sm text-danger">{error}</p>
   if (!employee) return null
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-4">
-        <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center text-base font-medium text-gray-600">
+      <div className="flex items-center gap-4 mb-6">
+        <div className="w-14 h-14 rounded-2xl bg-accent-soft flex items-center justify-center text-base font-bold text-ink border border-accent/40">
           {employee.firstName?.[0]}
           {employee.lastName?.[0]}
         </div>
         <div>
-          <h1 className="text-lg font-semibold">
+          <h1 className="text-xl font-extrabold text-ink">
             {employee.firstName} {employee.lastName}
           </h1>
-          <p className="text-sm text-gray-500">{employee.jobTitle}</p>
+          <p className="text-sm text-muted">{employee.jobTitle}</p>
         </div>
       </div>
 
-      <div className="flex gap-2 mb-4 border-b border-gray-200">
+      <div className="inline-flex gap-1 mb-6 bg-cream-deep rounded-full p-1">
         {TABS.filter((t) => t !== 'Salary Info' || canSeeSalary).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${
-              tab === t ? 'border-primary text-primary' : 'border-transparent text-gray-500'
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition ${
+              tab === t ? 'bg-primary text-cream' : 'text-ink-soft hover:text-ink'
             }`}
           >
             {t}
@@ -125,6 +129,7 @@ function PersonalTab({ employee, targetId, canEdit, onSaved }) {
 
   const handleSave = async (e) => {
     e.preventDefault()
+    if (saving) return
     setError('')
     setSaving(true)
     try {
@@ -146,98 +151,98 @@ function PersonalTab({ employee, targetId, canEdit, onSaved }) {
       <Card>
         <form onSubmit={handleSave} className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs text-gray-500 mb-1">First Name</label>
+            <label className={labelClass}>First Name</label>
             <input
               required
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.firstName}
               onChange={(e) => setForm({ ...form, firstName: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Last Name</label>
+            <label className={labelClass}>Last Name</label>
             <input
               required
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.lastName}
               onChange={(e) => setForm({ ...form, lastName: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">Email</label>
+            <label className={labelClass}>Email</label>
             <input
               required
               type="email"
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Job Title</label>
+            <label className={labelClass}>Job Title</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.jobTitle}
               onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Department</label>
+            <label className={labelClass}>Department</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.department}
               onChange={(e) => setForm({ ...form, department: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Office Location</label>
+            <label className={labelClass}>Office Location</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.officeLocation}
               onChange={(e) => setForm({ ...form, officeLocation: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Date of Joining</label>
+            <label className={labelClass}>Date of Joining</label>
             <input
               required
               type="date"
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.dateOfJoining}
               onChange={(e) => setForm({ ...form, dateOfJoining: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Working Days / Week</label>
+            <label className={labelClass}>Working Days / Week</label>
             <input
               type="number"
               min={1}
               max={7}
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.workingDaysPerWeek}
               onChange={(e) => setForm({ ...form, workingDaysPerWeek: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">About</label>
+            <label className={labelClass}>About</label>
             <textarea
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.about}
               onChange={(e) => setForm({ ...form, about: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">What I Love About My Job</label>
+            <label className={labelClass}>What I Love About My Job</label>
             <textarea
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.whatILoveAboutJob}
               onChange={(e) => setForm({ ...form, whatILoveAboutJob: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">Interests & Hobbies</label>
+            <label className={labelClass}>Interests & Hobbies</label>
             <textarea
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.interestsAndHobbies}
               onChange={(e) => setForm({ ...form, interestsAndHobbies: e.target.value })}
             />
@@ -259,7 +264,7 @@ function PersonalTab({ employee, targetId, canEdit, onSaved }) {
   }
 
   return (
-    <Card className="grid grid-cols-2 gap-4">
+    <Card className="grid grid-cols-2 gap-5">
       <Field label="Job Title" value={employee.jobTitle} />
       <Field label="Department" value={employee.department} />
       <Field label="Office Location" value={employee.officeLocation} />
@@ -297,6 +302,7 @@ function PrivateInfoTab({ employee, isSelf, onSaved }) {
 
   const handleSave = async (e) => {
     e.preventDefault()
+    if (saving) return
     setError('')
     setSaving(true)
     try {
@@ -315,25 +321,25 @@ function PrivateInfoTab({ employee, isSelf, onSaved }) {
       <Card>
         <form onSubmit={handleSave} className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Phone</label>
+            <label className={labelClass}>Phone</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Profile Picture URL</label>
+            <label className={labelClass}>Profile Picture URL</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.profilePictureUrl}
               onChange={(e) => setForm({ ...form, profilePictureUrl: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">Address</label>
+            <label className={labelClass}>Address</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
             />
@@ -355,7 +361,7 @@ function PrivateInfoTab({ employee, isSelf, onSaved }) {
   }
 
   return (
-    <Card className="grid grid-cols-2 gap-4">
+    <Card className="grid grid-cols-2 gap-5">
       <Field label="Date of Birth" value={formatDate(employee.dob)} />
       <Field label="Gender" value={employee.gender} />
       <Field label="Nationality" value={employee.nationality} />
@@ -385,6 +391,7 @@ function TwoFactorSection({ employee, onSaved }) {
   const [busy, setBusy] = useState(false)
 
   const startSetup = async () => {
+    if (busy) return
     setError('')
     setBusy(true)
     try {
@@ -400,6 +407,7 @@ function TwoFactorSection({ employee, onSaved }) {
 
   const confirmEnable = async (e) => {
     e.preventDefault()
+    if (busy) return
     setError('')
     setBusy(true)
     try {
@@ -417,6 +425,7 @@ function TwoFactorSection({ employee, onSaved }) {
 
   const confirmDisable = async (e) => {
     e.preventDefault()
+    if (busy) return
     setError('')
     setBusy(true)
     try {
@@ -433,13 +442,13 @@ function TwoFactorSection({ employee, onSaved }) {
 
   return (
     <Card className="mt-4">
-      <h2 className="text-sm font-semibold mb-3">Two-Factor Authentication</h2>
+      <h2 className="text-sm font-bold text-ink mb-3">Two-Factor Authentication</h2>
 
       {status === 'enabled' && (
         <form onSubmit={confirmDisable} className="flex items-center gap-3">
-          <p className="text-sm text-success">Enabled</p>
+          <p className="text-sm font-semibold text-success">Enabled</p>
           <input
-            className="border border-gray-300 rounded-md px-2 py-1 text-sm w-28"
+            className={`${inputClass} w-28`}
             placeholder="6-digit code"
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -452,7 +461,7 @@ function TwoFactorSection({ employee, onSaved }) {
 
       {status === 'idle' && (
         <div>
-          <p className="text-sm text-gray-500 mb-3">
+          <p className="text-sm text-muted mb-3">
             Not enabled. Add an extra step at login using an authenticator app (Google
             Authenticator, Authy, etc).
           </p>
@@ -464,12 +473,14 @@ function TwoFactorSection({ employee, onSaved }) {
 
       {status === 'settingUp' && (
         <form onSubmit={confirmEnable}>
-          <p className="text-sm text-gray-500 mb-3">
+          <p className="text-sm text-muted mb-3">
             Scan this with your authenticator app, then enter the code it shows.
           </p>
-          {qrCodeDataUrl && <img src={qrCodeDataUrl} alt="2FA QR code" className="w-40 h-40 mb-3" />}
+          {qrCodeDataUrl && (
+            <img src={qrCodeDataUrl} alt="2FA QR code" className="w-40 h-40 mb-3 rounded-2xl border border-border" />
+          )}
           <input
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm w-32 mb-3 block"
+            className={`${inputClass} w-32 mb-3 block`}
             placeholder="6-digit code"
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}

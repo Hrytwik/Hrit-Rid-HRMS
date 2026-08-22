@@ -13,6 +13,10 @@ const initialForm = {
   workingDaysPerWeek: 5,
 }
 
+const inputClass =
+  'w-full border border-border bg-cream/60 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent'
+const labelClass = 'block text-xs font-semibold text-ink-soft mb-1.5'
+
 export default function AddEmployeeModal({ open, onClose, onCreated }) {
   const [form, setForm] = useState(initialForm)
   const [created, setCreated] = useState(null) // { loginId, tempPassword }
@@ -28,6 +32,7 @@ export default function AddEmployeeModal({ open, onClose, onCreated }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
     setError('')
     setSaving(true)
     try {
@@ -45,17 +50,17 @@ export default function AddEmployeeModal({ open, onClose, onCreated }) {
     <Modal open={open} onClose={handleClose} title={created ? 'Employee Created' : 'Add Employee'}>
       {created ? (
         <div>
-          <p className="text-sm text-gray-600 mb-3">
+          <p className="text-sm text-ink-soft mb-3">
             Share these with the new employee — the password is shown only once.
           </p>
-          <div className="bg-gray-50 border border-gray-200 rounded-md p-3 mb-4 text-sm space-y-1">
+          <div className="bg-cream-deep border border-border rounded-2xl p-4 mb-4 text-sm space-y-1.5">
             <p>
-              <span className="text-gray-500">Login ID:</span>{' '}
-              <span className="font-mono">{created.loginId}</span>
+              <span className="text-muted">Login ID:</span>{' '}
+              <span className="font-mono font-semibold text-ink">{created.loginId}</span>
             </p>
             <p>
-              <span className="text-gray-500">Temporary Password:</span>{' '}
-              <span className="font-mono">{created.tempPassword}</span>
+              <span className="text-muted">Temporary Password:</span>{' '}
+              <span className="font-mono font-semibold text-ink">{created.tempPassword}</span>
             </p>
           </div>
           <Button onClick={handleClose}>Done</Button>
@@ -63,66 +68,66 @@ export default function AddEmployeeModal({ open, onClose, onCreated }) {
       ) : (
         <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-gray-500 mb-1">First Name</label>
+            <label className={labelClass}>First Name</label>
             <input
               required
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.firstName}
               onChange={(e) => setForm({ ...form, firstName: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Last Name</label>
+            <label className={labelClass}>Last Name</label>
             <input
               required
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.lastName}
               onChange={(e) => setForm({ ...form, lastName: e.target.value })}
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs text-gray-500 mb-1">Email</label>
+            <label className={labelClass}>Email</label>
             <input
               required
               type="email"
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Date of Joining</label>
+            <label className={labelClass}>Date of Joining</label>
             <input
               required
               type="date"
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.dateOfJoining}
               onChange={(e) => setForm({ ...form, dateOfJoining: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Working Days / Week</label>
+            <label className={labelClass}>Working Days / Week</label>
             <input
               type="number"
               min={1}
               max={7}
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.workingDaysPerWeek}
               onChange={(e) => setForm({ ...form, workingDaysPerWeek: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Job Title</label>
+            <label className={labelClass}>Job Title</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.jobTitle}
               onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Department</label>
+            <label className={labelClass}>Department</label>
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              className={inputClass}
               value={form.department}
               onChange={(e) => setForm({ ...form, department: e.target.value })}
             />
